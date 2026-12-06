@@ -1,68 +1,61 @@
 name: Build OMNIA AI Android APK
 
-on:
+'on':
   workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - "OMNIA_AI_Android_APK_Build_Package_1_1.zip"
-      - ".github/workflows/main.yml"
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Extract Android package
+      - name: Extract Android project
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p package
           unzip -q OMNIA_AI_Android_APK_Build_Package_1_1.zip -d package
+          echo "Extracted package contents:"
           find package -maxdepth 4 -type f | head -200
 
       - name: Build debug APK
+        shell: bash
         run: |
-          set -e
-          PROJECT_DIR="$(find package -name gradlew -type f -print -quit | xargs -r dirname)"
+          set -euo pipefail
+          PROJECT_DIR="$(find package -type f -name gradlew -print -quit | xargs -r dirname)"
           if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR="$(find package -name settings.gradle -o -name settings.gradle.kts | head -1 | xargs -r dirname)"
+            SETTINGS_FILE="$(find package -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+            if [ -n "$SETTINGS_FILE" ]; then
+              PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+            fi
           fi
           if [ -z "$PROJECT_DIR" ]; then
-            echo "No Android Gradle project found in the uploaded ZIP."
+            echo "ERROR: No Gradle Android project was found in the ZIP."
             exit 1
           fi
           cd "$PROJECT_DIR"
-          APP_BUILD_FILE="$(find app -maxdepth 1 -name 'build.gradle.kts' -o -name 'build.gradle' | head -1)"
-          if [ -n "$APP_BUILD_FILE" ]; then
-            cat >> "$APP_BUILD_FILE" <<'GRADLE'
-
-          // Align Java bytecode target with the Kotlin JVM 17 target.
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          }
-          GRADLE
-          fi
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug
+            ./gradlew --no-daemon assembleDebug
           else
-            gradle assembleDebug
+            gradle --no-daemon assembleDebug
           fi
 
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: OMNIA-AI-debug-apk
