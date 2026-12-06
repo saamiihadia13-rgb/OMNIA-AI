@@ -47,12 +47,27 @@ jobs:
             echo "ERROR: No Gradle Android project was found in the ZIP."
             exit 1
           fi
+
+          cat > "$RUNNER_TEMP/omnia-jvm17.init.gradle" <<'GRADLE'
+          allprojects {
+            tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+              sourceCompatibility = '17'
+              targetCompatibility = '17'
+            }
+            tasks.configureEach { task ->
+              if (task.name ==~ /compile.*Kotlin/) {
+                task.kotlinOptions.jvmTarget = '17'
+              }
+            }
+          }
+          GRADLE
+
           cd "$PROJECT_DIR"
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon -I "$RUNNER_TEMP/omnia-jvm17.init.gradle" assembleDebug
           else
-            gradle --no-daemon assembleDebug
+            gradle --no-daemon -I "$RUNNER_TEMP/omnia-jvm17.init.gradle" assembleDebug
           fi
 
       - name: Upload debug APK
