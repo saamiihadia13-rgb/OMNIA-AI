@@ -42,6 +42,19 @@ jobs:
             exit 1
           fi
           cd "$PROJECT_DIR"
+          APP_BUILD_FILE="$(find app -maxdepth 1 -name 'build.gradle.kts' -o -name 'build.gradle' | head -1)"
+          if [ -n "$APP_BUILD_FILE" ]; then
+            cat >> "$APP_BUILD_FILE" <<'GRADLE'
+
+          // Align Java bytecode target with the Kotlin JVM 17 target.
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          GRADLE
+          fi
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug
